@@ -1,9 +1,7 @@
-from sqlalchemy import Column, Integer, String, Numeric, Date
+from sqlalchemy import Column, Date, Integer, Numeric, String
 from sqlalchemy.sql import func
-from sqlalchemy.orm import relationship
 
 from app.database import Base
-
 
 
 class Produto(Base):
@@ -14,8 +12,3 @@ class Produto(Base):
     quantidade_estoque = Column(Integer, nullable=False)
     valor_unitario = Column(Numeric(10, 2), nullable=False)
     data_cadastro = Column(Date, nullable=False, server_default=func.current_date())
-
-    movimentacoes = relationship(
-        "Movimentacao",
-        back_populates="produto"
-    )

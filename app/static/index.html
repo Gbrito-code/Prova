@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Controle de Estoque</title>
+    <!-- Google Fonts: Outfit -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Custom CSS -->
+    <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+    <!-- Container para notificações (Alerts) -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- TELA DE LOGIN -->
+    <div id="login-container" class="login-wrapper">
+        <div class="login-card">
+            <h2>Acesso ao Sistema</h2>
+            <p class="subtitle">Controle de Estoque & Movimentações</p>
+            
+            <form id="login-form">
+                <div class="form-group">
+                    <label for="login-email">E-mail</label>
+                    <input type="email" id="login-email" required placeholder="ex: admin@estoque.com">
+                </div>
+                <div class="form-group">
+                    <label for="login-senha">Senha</label>
+                    <input type="password" id="login-senha" required placeholder="••••••••">
+                </div>
+                <button type="submit" class="btn btn-primary btn-block">Entrar</button>
+            </form>
+            <div class="credentials-hint">
+                <p><strong>Dica de Credenciais:</strong></p>
+                <p>🔑 Admin: <code>admin@estoque.com</code> / <code>admin123</code></p>
+                <p>🔑 Funcionário: <code>funcionario@estoque.com</code> / <code>func123</code></p>
+            </div>
+        </div>
+    </div>
+
+    <!-- DASHBOARD PRINCIPAL -->
+    <div id="dashboard-container" class="dashboard-wrapper hidden">
+        <!-- HEADER -->
+        <header class="main-header">
+            <div class="header-logo">
+                <h1>📦 EstoquePro</h1>
+            </div>
+            <div class="header-user-info">
+                <span class="user-greeting">Olá, <strong id="user-display-name">-</strong></span>
+                <span id="user-display-role" class="role-badge">-</span>
+                <button id="btn-logout" class="btn btn-secondary btn-sm">Sair</button>
+            </div>
+        </header>
+
+        <!-- DASHBOARD GRID -->
+        <main class="dashboard-content">
+            
+            <!-- SEÇÃO DE PRODUTOS (Esquerda / Larga) -->
+            <section class="card products-card">
+                <div class="card-header">
+                    <h2>Gestão de Produtos</h2>
+                    <div class="filters-row">
+                        <input type="text" id="filter-name" placeholder="Buscar por nome...">
+                        <input type="date" id="filter-date" placeholder="Data cadastro">
+                        <button id="btn-apply-filters" class="btn btn-primary btn-sm">Filtrar</button>
+                        <button id="btn-clear-filters" class="btn btn-secondary btn-sm">Limpar</button>
+                    </div>
+                </div>
+
+                <!-- Tabela de Produtos -->
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Nome</th>
+                                <th>Estoque</th>
+                                <th>Valor Unitário</th>
+                                <th>Data Cadastro</th>
+                                <th>Ações</th>
+                            </tr>
+                        </thead>
+                        <tbody id="products-table-body">
+                            <!-- Inserido dinamicamente via JS -->
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Paginação -->
+                <div class="pagination-container">
+                    <button id="btn-prev-page" class="btn btn-secondary btn-sm">« Anterior</button>
+                    <span id="pagination-info">Página 1 de 1</span>
+                    <button id="btn-next-page" class="btn btn-secondary btn-sm">Próxima »</button>
+                </div>
+            </section>
+
+            <!-- SEÇÃO LATERAL: CADASTRO / EDIÇÃO DE PRODUTO -->
+            <section class="card form-card">
+                <div class="card-header">
+                    <h2 id="product-form-title">Cadastrar Produto</h2>
+                </div>
+                <form id="product-form">
+                    <input type="hidden" id="product-id">
+                    <div class="form-group">
+                        <label for="product-name">Nome do Produto</label>
+                        <input type="text" id="product-name" required placeholder="Ex: Chave de Fenda">
+                    </div>
+                    <div class="form-group">
+                        <label for="product-stock">Quantidade Inicial em Estoque</label>
+                        <input type="number" id="product-stock" min="0" required placeholder="Ex: 50">
+                    </div>
+                    <div class="form-group">
+                        <label for="product-price">Valor Unitário (R$)</label>
+                        <input type="number" id="product-price" step="0.01" min="0" required placeholder="Ex: 15.90">
+                    </div>
+                    <div class="form-actions">
+                        <button type="submit" id="btn-save-product" class="btn btn-success">Salvar</button>
+                        <button type="button" id="btn-cancel-edit" class="btn btn-secondary hidden">Cancelar</button>
+                    </div>
+                </form>
+            </section>
+
+            <!-- SEÇÃO DE MOVIMENTAÇÕES (Esquerda / Larga) -->
+            <section class="card movements-card">
+                <div class="card-header">
+                    <h2>Histórico de Movimentações</h2>
+                </div>
+                <div class="table-container">
+                    <table class="data-table">
+                        <thead>
+                            <tr>
+                                <th>ID</th>
+                                <th>Produto</th>
+                                <th>Tipo</th>
+                                <th>Quantidade</th>
+                                <th>Data/Hora</th>
+                                <th>Executado por (ID)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="movements-table-body">
+                            <!-- Inserido dinamicamente via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <!-- SEÇÃO LATERAL: REGISTRAR MOVIMENTAÇÃO -->
+            <section class="card form-card">
+                <div class="card-header">
+                    <h2>Registrar Movimentação</h2>
+                </div>
+                <form id="movement-form">
+                    <div class="form-group">
+                        <label for="movement-product">Selecionar Produto</label>
+                        <select id="movement-product" required>
+                            <option value="">-- Selecione um produto --</option>
+                            <!-- Populado dinamicamente -->
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="movement-type">Tipo de Operação</label>
+                        <select id="movement-type" required>
+                            <option value="ENTRADA">ENTRADA (Aumentar Estoque)</option>
+                            <option value="SAIDA">SAIDA (Reduzir Estoque)</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="movement-quantity">Quantidade</label>
+                        <input type="number" id="movement-quantity" min="1" required placeholder="Ex: 10">
+                    </div>
+                    <button type="submit" class="btn btn-primary btn-block">Registrar Movimentação</button>
+                </form>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Custom JavaScript -->
+    <script src="/static/app.js"></script>
+</body>
+</html>
