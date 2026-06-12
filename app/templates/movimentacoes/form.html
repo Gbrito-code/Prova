@@ -1,0 +1,142 @@
+{% extends "layout.html" %}
+
+{% block content %}
+
+<div
+    style="
+        max-width: 550px;
+        margin: 40px auto;
+        background: #1e293b;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,.3);
+    "
+>
+
+    <h2
+        style="
+            text-align: center;
+            margin-bottom: 25px;
+            color: #38bdf8;
+        "
+    >
+        📦 Registrar Movimentação
+    </h2>
+
+    {% if error %}
+        <div
+            class="error"
+            style="margin-bottom: 20px;"
+        >
+            {{ error }}
+        </div>
+    {% endif %}
+
+    <form
+        action="/movimentacoes/nova"
+        method="POST"
+    >
+
+        <div class="form-group">
+
+            <label for="id_produto">
+                Produto
+            </label>
+
+            <select
+                id="id_produto"
+                name="id_produto"
+                required
+            >
+
+                <option value="">
+                    -- Selecione o Produto --
+                </option>
+
+                {% for p in produtos %}
+
+                <option value="{{ p.id_produto }}">
+                    {{ p.nome }}
+                    (Estoque atual: {{ p.quantidade_estoque }})
+                </option>
+
+                {% endfor %}
+
+            </select>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="tipo">
+                Tipo de Movimentação
+            </label>
+
+            <select
+                id="tipo"
+                name="tipo"
+                required
+            >
+
+                <option value="ENTRADA">
+                    ENTRADA (+ Estoque)
+                </option>
+
+                <option value="SAIDA">
+                    SAÍDA (- Estoque)
+                </option>
+
+            </select>
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="quantidade">
+                Quantidade
+            </label>
+
+            <input
+                type="number"
+                id="quantidade"
+                name="quantidade"
+                min="1"
+                required
+            >
+
+        </div>
+
+        <div
+            style="
+                display: flex;
+                gap: 10px;
+                margin-top: 20px;
+            "
+        >
+
+            <button
+                type="submit"
+                class="btn"
+                style="flex: 1;"
+            >
+                Registrar
+            </button>
+
+            <a
+                href="/movimentacoes"
+                class="btn btn-secondary"
+                style="
+                    flex: 1;
+                    text-align: center;
+                "
+            >
+                Voltar
+            </a>
+
+        </div>
+
+    </form>
+
+</div>
+
+{% endblock %}

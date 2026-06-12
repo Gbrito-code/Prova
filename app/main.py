@@ -18,3 +18,5 @@ def home():
     return {
         "mensagem": "Sistema de Estoque"
     }
+
+

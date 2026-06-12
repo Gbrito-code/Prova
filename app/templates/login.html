@@ -1,0 +1,110 @@
+{% extends "layout.html" %}
+
+{% block content %}
+
+<div
+    style="
+        max-width: 450px;
+        margin: 40px auto;
+        background: #1e293b;
+        padding: 30px;
+        border-radius: 10px;
+        box-shadow: 0 4px 15px rgba(0,0,0,.3);
+    "
+>
+
+    <h2
+        style="
+            text-align: center;
+            margin-bottom: 25px;
+            color: #38bdf8;
+        "
+    >
+        🔐 Acesso ao Sistema
+    </h2>
+
+    {% if error %}
+        <div class="error">
+            {{ error }}
+        </div>
+    {% endif %}
+
+    <form action="/login" method="POST">
+
+        <div class="form-group">
+
+            <label for="email">
+                E-mail
+            </label>
+
+            <input
+                type="email"
+                id="email"
+                name="email"
+                required
+            >
+
+        </div>
+
+        <div class="form-group">
+
+            <label for="senha">
+                Senha
+            </label>
+
+            <input
+                type="password"
+                id="senha"
+                name="senha"
+                required
+            >
+
+        </div>
+
+        <button
+            type="submit"
+            style="
+                width: 100%;
+                margin-top: 10px;
+            "
+        >
+            Entrar
+        </button>
+
+    </form>
+
+    <hr
+        style="
+            margin: 25px 0;
+            border-color: #334155;
+        "
+    >
+
+    <div
+        style="
+            font-size: 0.9em;
+            color: #cbd5e1;
+        "
+    >
+
+        <strong style="color:#38bdf8;">
+            Credenciais de teste
+        </strong>
+
+        <p style="margin-top:10px;">
+            <strong>Administrador:</strong><br>
+            admin@estoque.com<br>
+            admin123
+        </p>
+
+        <p>
+            <strong>Funcionário:</strong><br>
+            funcionario@estoque.com<br>
+            func123
+        </p>
+
+    </div>
+
+</div>
+
+{% endblock %}
