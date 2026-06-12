@@ -1,124 +1,63 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Produtos</title>
+{% extends "layout.html" %}
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body>
-
-<div class="container mt-4">
-
-    <h1>Produtos</h1>
-
-    <a href="/produtos/novo" class="btn btn-success mb-3">
-        Novo Produto
-    </a>
-
-    <form method="get" class="row mb-3">
-
-    <div class="col-md-4">
-        <input
-            type="text"
-            name="nome"
-            class="form-control"
-            placeholder="Pesquisar por nome"
-        >
-    </div>
-
-    <div class="col-md-3">
-        <input
-            type="date"
-            name="data_inicio"
-            class="form-control"
-        >
-    </div>
-
-    <div class="col-md-3">
-        <input
-            type="date"
-            name="data_fim"
-            class="form-control"
-        >
-    </div>
-
-    <div class="col-md-2">
-        <button
-            type="submit"
-            class="btn btn-primary w-100"
-        >
-            Filtrar
-        </button>
-    </div>
-
-</form>
-
-    <table class="table table-striped table-bordered">
-
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Nome</th>
-                <th>Estoque</th>
-                <th>Valor Unitário</th>
-                <th>Data Cadastro</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-
-        <tbody>
-
-            {% for produto in produtos %}
-
-            <tr>
-
-                <td>{{ produto.id_produto }}</td>
-
-                <td>{{ produto.nome }}</td>
-
-                <td>{{ produto.quantidade_estoque }}</td>
-
-                <td>
-                    R$ {{ "%.2f"|format(produto.valor_unitario) }}
-                </td>
-
-                <td>{{ produto.data_cadastro }}</td>
-
-                <td>
-
-                    <a
-                        href="/produtos/{{ produto.id_produto }}"
-                        class="btn btn-primary btn-sm"
-                    >
-                        Detalhes
-                    </a>
-
-                    <a
-                        href="/produtos/editar/{{ produto.id_produto }}"
-                        class="btn btn-warning btn-sm"
-                    >
-                        Editar
-                    </a>
-
-                    <a
-                        href="/produtos/excluir/{{ produto.id_produto }}"
-                        class="btn btn-danger btn-sm"
-                    >
-                        Excluir
-                    </a>
-
-                </td>
-
-            </tr>
-
-            {% endfor %}
-
-        </tbody>
-
-    </table>
-
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h3>Gestão de Produtos</h3>
+    <a href="/produtos/novo" class="btn">Cadastrar Novo Produto</a>
 </div>
 
-</body>
-</html>
+<form method="GET" action="/produtos" style="margin-bottom: 20px; background: #f9f9f9; padding: 15px; border: 1px solid #ddd;">
+    <strong>Filtros:</strong>
+    <input type="text" name="nome" value="{{ nome }}" placeholder="Buscar nome..." style="width: 200px; display: inline-block;">
+    <input type="date" name="data_cadastro" value="{{ data_cadastro }}" style="width: 150px; display: inline-block;">
+    <button type="submit">Aplicar Filtros</button>
+    <a href="/produtos" class="btn btn-secondary">Limpar</a>
+</form>
+
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Nome</th>
+            <th>Estoque</th>
+            <th>Valor Unit.</th>
+            <th>Data Cadastro</th>
+            <th>Ações</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in produtos %}
+        <tr>
+            <td>{{ p.id_produto }}</td>
+            <td>{{ p.nome }}</td>
+            <td>{{ p.quantidade_estoque }}</td>
+            <td>R$ {{ "%.2f"|format(p.valor_unitario) }}</td>
+            <td>{{ p.data_cadastro }}</td>
+            <td>
+                <a href="/produtos/editar/{{ p.id_produto }}" class="btn btn-secondary" style="padding: 4px 8px; font-size: 0.9em;">Editar</a>
+                
+                <form action="/produtos/excluir/{{ p.id_produto }}" method="POST" style="display: inline;" onsubmit="return confirm('Deseja realmente excluir este produto?');">
+                    <button type="submit" class="btn btn-danger" style="padding: 4px 8px; font-size: 0.9em;">Excluir</button>
+                </form>
+            </td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="6" style="text-align: center;">Nenhum produto encontrado.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div style="margin-top: 10px;">
+    {% if pagina > 1 %}
+        <a href="/produtos?pagina={{ pagina - 1 }}&nome={{ nome }}&data_cadastro={{ data_cadastro }}" class="btn btn-secondary">&laquo; Anterior</a>
+    {% endif %}
+    
+    <span style="margin: 0 10px;">Página {{ pagina }} de {{ total_paginas }}</span>
+    
+    {% if pagina < total_paginas %}
+        <a href="/produtos?pagina={{ pagina + 1 }}&nome={{ nome }}&data_cadastro={{ data_cadastro }}" class="btn btn-secondary">Próxima &raquo;</a>
+    {% endif %}
+</div>
+{% endblock %}

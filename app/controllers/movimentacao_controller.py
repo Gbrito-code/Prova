@@ -1,85 +1,69 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Request, Form
+from fastapi.responses import RedirectResponse
+from fastapi.templating import Jinja2Templates
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.movimentacao import Movimentacao
 from app.models.produto import Produto
-from app.schemas import MovimentacaoCreate, MovimentacaoResponse, MovimentacaoListResponse
 from app.auth import get_current_user
 from app.models.usuario import Usuario
 
 router = APIRouter(prefix="/movimentacoes", tags=["movimentacoes"])
+templates = Jinja2Templates(directory="app/templates")
 
-
-# ==========================================
-# LISTAR HISTÓRICO DE MOVIMENTAÇÕES
-# ==========================================
-@router.get("", response_model=MovimentacaoListResponse)
-def listar_movimentacoes(
-    db: Session = Depends(get_db),
-    current_user: Usuario = Depends(get_current_user)
-):
-    """
-    Retorna a lista completa de movimentações para consulta rápida.
-    Apenas usuários autenticados podem consultar.
-    """
-    movimentacoes = (
-        db.query(Movimentacao)
-        .order_by(Movimentacao.data_hora.desc())
-        .all()
+@router.get("")
+def listar_movimentacoes(request: Request, db: Session = Depends(get_db), current_user: Usuario = Depends(get_current_user)):
+    movimentacoes = db.query(Movimentacao).order_by(Movimentacao.data_hora.desc()).all()
+    # Para o template, pode ser útil mapear id_produto para o nome do produto.
+    # Mas as chaves estrangeiras com SQLAlchemy relationships poderiam ser usadas se estivessem configuradas.
+    # Vamos buscar os produtos para exibir nomes.
+    produtos = {p.id_produto: p.nome for p in db.query(Produto).all()}
+    
+    return templates.TemplateResponse(
+        request=request,
+        name="movimentacoes/listar.html", 
+        context={"request": request, "movimentacoes": movimentacoes, "produtos": produtos, "current_user": current_user}
     )
-    return {"items": movimentacoes}
 
+@router.get("/nova")
+def nova_movimentacao_form(request: Request, db: Session = Depends(get_db), current_user: Usuario = Depends(get_current_user)):
+    produtos = db.query(Produto).all()
+    return templates.TemplateResponse(
+        request=request,
+        name="movimentacoes/form.html", 
+        context={"request": request, "produtos": produtos, "current_user": current_user}
+    )
 
-# ==========================================
-# REGISTRAR NOVA MOVIMENTAÇÃO (COM VALIDAÇÃO)
-# ==========================================
-@router.post("", response_model=MovimentacaoResponse, status_code=status.HTTP_201_CREATED)
-def criar_movimentacao(
-    movimentacao_in: MovimentacaoCreate,
+@router.post("/nova")
+def registrar_movimentacao(
+    request: Request,
+    id_produto: int = Form(...),
+    tipo: str = Form(...),
+    quantidade: int = Form(...),
     db: Session = Depends(get_db),
     current_user: Usuario = Depends(get_current_user)
 ):
-    """
-    Registra uma nova movimentação do tipo ENTRADA ou SAIDA.
-    Valida a quantidade de estoque disponível para saídas.
-    Salva o ID do usuário logado que realizou a ação.
-    """
-    produto = db.query(Produto).filter(Produto.id_produto == movimentacao_in.id_produto).first()
+    produtos = db.query(Produto).all() # Necessário caso re-renderize o form
+    produto = db.query(Produto).filter(Produto.id_produto == id_produto).first()
+    
     if not produto:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Produto não encontrado."
-        )
+        return templates.TemplateResponse(request=request, name="movimentacoes/form.html", context={"request": request, "produtos": produtos, "current_user": current_user, "error": "Produto não encontrado."})
 
-    tipo = movimentacao_in.tipo.upper()
+    tipo = tipo.upper()
     if tipo not in ["ENTRADA", "SAIDA"]:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Tipo de movimentação inválido. Deve ser 'ENTRADA' ou 'SAIDA'."
-        )
+        return templates.TemplateResponse(request=request, name="movimentacoes/form.html", context={"request": request, "produtos": produtos, "current_user": current_user, "error": "Tipo inválido."})
 
-    # Validação de estoque para saídas
     if tipo == "SAIDA":
-        if movimentacao_in.quantidade > produto.quantidade_estoque:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Saída não permitida: estoque insuficiente. Disponível: {produto.quantidade_estoque}. Solicitado: {movimentacao_in.quantidade}."
-            )
-        produto.quantidade_estoque -= movimentacao_in.quantidade
+        if quantidade > produto.quantidade_estoque:
+            error_msg = f"Saída não permitida: estoque insuficiente. Disponível: {produto.quantidade_estoque}. Solicitado: {quantidade}."
+            return templates.TemplateResponse(request=request, name="movimentacoes/form.html", context={"request": request, "produtos": produtos, "current_user": current_user, "error": error_msg})
+        produto.quantidade_estoque -= quantidade
     elif tipo == "ENTRADA":
-        produto.quantidade_estoque += movimentacao_in.quantidade
+        produto.quantidade_estoque += quantidade
 
-    # Gravar registro da movimentação
-    movimentacao = Movimentacao(
-        tipo=tipo,
-        quantidade=movimentacao_in.quantidade,
-        id_produto=movimentacao_in.id_produto,
-        id_usuario=current_user.id
-    )
-
+    movimentacao = Movimentacao(tipo=tipo, quantidade=quantidade, id_produto=id_produto, id_usuario=current_user.id)
     db.add(movimentacao)
     db.commit()
-    db.refresh(movimentacao)
 
-    return movimentacao
+    return RedirectResponse(url="/movimentacoes", status_code=303)

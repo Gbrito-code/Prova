@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <title>Sistema de Estoque Simples</title>
+    <style>
+        body { font-family: sans-serif; margin: 40px auto; max-width: 800px; line-height: 1.6; color: #333; }
+        header { border-bottom: 1px solid #ccc; padding-bottom: 10px; margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; }
+        nav a { margin-right: 15px; text-decoration: none; color: #0066cc; }
+        .error { color: red; font-weight: bold; padding: 10px; border: 1px solid red; background: #ffe6e6; margin-bottom: 15px; }
+        .success { color: green; font-weight: bold; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+        th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+        th { background-color: #f4f4f4; }
+        .form-group { margin-bottom: 15px; }
+        label { display: block; margin-bottom: 5px; font-weight: bold; }
+        input[type="text"], input[type="number"], input[type="email"], input[type="password"], select, input[type="date"] { width: 100%; padding: 8px; box-sizing: border-box; }
+        button, .btn { padding: 8px 15px; background: #0066cc; color: #fff; border: none; cursor: pointer; text-decoration: none; display: inline-block; }
+        .btn-danger { background: #cc0000; }
+        .btn-secondary { background: #666; }
+    </style>
+</head>
+<body>
+    <header>
+        <div>
+            <h2>📦 Estoque Simples</h2>
+        </div>
+        {% if current_user %}
+        <nav>
+            <a href="/produtos">Produtos</a>
+            <a href="/movimentacoes">Movimentações</a>
+            <span> | Olá, {{ current_user.nome }} ({{ current_user.role }}) | </span>
+            <a href="/logout" style="color: red;">Sair</a>
+        </nav>
+        {% endif %}
+    </header>
+
+    <main>
+        {% if error_message %}
+            <div class="error">{{ error_message }}</div>
+        {% endif %}
+        
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

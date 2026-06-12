@@ -1,67 +1,46 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <title>Movimentações</title>
+{% extends "layout.html" %}
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-</head>
-<body>
-
-<div class="container mt-4">
-
-    <h1>Movimentações de Estoque</h1>
-
-    <a href="/movimentacoes/nova" class="btn btn-success mb-3">
-        Nova Movimentação
-    </a>
-
-    <table class="table table-striped">
-
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Tipo</th>
-                <th>Quantidade</th>
-                <th>Produto</th>
-                <th>Ações</th>
-            </tr>
-        </thead>
-
-        <tbody>
-
-            {% for movimentacao in movimentacoes %}
-
-            <tr>
-                <td>{{ movimentacao.id_movimentacao }}</td>
-                <td>{{ movimentacao.tipo }}</td>
-                <td>{{ movimentacao.quantidade }}</td>
-                <td>{{ movimentacao.produto.nome }}</td>
-
-                <td>
-                    <a
-                        href="/movimentacoes/{{ movimentacao.id_movimentacao }}"
-                        class="btn btn-primary btn-sm"
-                    >
-                        Detalhes
-                    </a>
-
-                    <a
-                        href="/movimentacoes/excluir/{{ movimentacao.id_movimentacao }}"
-                        class="btn btn-danger btn-sm"
-                    >
-                        Excluir
-                    </a>
-                </td>
-            </tr>
-
-            {% endfor %}
-
-        </tbody>
-
-    </table>
-
+{% block content %}
+<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+    <h3>Histórico de Movimentações</h3>
+    <a href="/movimentacoes/nova" class="btn">Registrar Movimentação</a>
 </div>
 
-</body>
-</html>
+<table>
+    <thead>
+        <tr>
+            <th>ID</th>
+            <th>Produto (ID)</th>
+            <th>Tipo</th>
+            <th>Quantidade</th>
+            <th>Data/Hora</th>
+            <th>Executor (ID)</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for m in movimentacoes %}
+        <tr>
+            <td>{{ m.id_movimentacao }}</td>
+            <td>
+                {% if m.id_produto in produtos %}
+                    {{ produtos[m.id_produto] }} 
+                {% endif %}
+                <small style="color: #666;">(#{{ m.id_produto }})</small>
+            </td>
+            <td>
+                <span style="font-weight: bold; color: {{ 'green' if m.tipo == 'ENTRADA' else 'red' }}">
+                    {{ m.tipo }}
+                </span>
+            </td>
+            <td>{{ m.quantidade }}</td>
+            <td>{{ m.data_hora }}</td>
+            <td>{{ m.id_usuario }}</td>
+        </tr>
+        {% else %}
+        <tr>
+            <td colspan="6" style="text-align: center;">Nenhuma movimentação registrada.</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

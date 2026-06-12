@@ -1,0 +1,39 @@
+{% extends "layout.html" %}
+
+{% block content %}
+<div style="max-width: 500px; border: 1px solid #ddd; padding: 20px;">
+    <h3>Registrar Movimentação</h3>
+    
+    {% if error %}
+        <div class="error" style="margin-bottom: 20px;">{{ error }}</div>
+    {% endif %}
+
+    <form action="/movimentacoes/nova" method="POST">
+        <div class="form-group">
+            <label>Produto:</label>
+            <select name="id_produto" required>
+                <option value="">-- Selecione o Produto --</option>
+                {% for p in produtos %}
+                <option value="{{ p.id_produto }}">{{ p.nome }} (Estoque atual: {{ p.quantidade_estoque }})</option>
+                {% endfor %}
+            </select>
+        </div>
+        
+        <div class="form-group">
+            <label>Tipo de Movimentação:</label>
+            <select name="tipo" required>
+                <option value="ENTRADA">ENTRADA (+ Estoque)</option>
+                <option value="SAIDA">SAIDA (- Estoque)</option>
+            </select>
+        </div>
+
+        <div class="form-group">
+            <label>Quantidade:</label>
+            <input type="number" name="quantidade" min="1" required>
+        </div>
+        
+        <button type="submit" class="btn">Registrar</button>
+        <a href="/movimentacoes" class="btn btn-secondary">Voltar</a>
+    </form>
+</div>
+{% endblock %}
