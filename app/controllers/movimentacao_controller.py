@@ -1,184 +1,85 @@
-from fastapi import APIRouter, Depends, Request, Form, HTTPException
-from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.movimentacao import Movimentacao
 from app.models.produto import Produto
+from app.schemas import MovimentacaoCreate, MovimentacaoResponse, MovimentacaoListResponse
+from app.auth import get_current_user
+from app.models.usuario import Usuario
 
-router = APIRouter()
-
-templates = Jinja2Templates(directory="app/templates")
+router = APIRouter(prefix="/movimentacoes", tags=["movimentacoes"])
 
 
-
-# LISTAR MOVIMENTAÇÕES
-@router.get("/movimentacoes")
+# ==========================================
+# LISTAR HISTÓRICO DE MOVIMENTAÇÕES
+# ==========================================
+@router.get("", response_model=MovimentacaoListResponse)
 def listar_movimentacoes(
-    request: Request,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
 ):
-
+    """
+    Retorna a lista completa de movimentações para consulta rápida.
+    Apenas usuários autenticados podem consultar.
+    """
     movimentacoes = (
         db.query(Movimentacao)
+        .order_by(Movimentacao.data_hora.desc())
         .all()
     )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="movimentacoes/listar.html",
-        context={
-            "movimentacoes": movimentacoes
-        }
-    )
+    return {"items": movimentacoes}
 
 
-
-# FORMULÁRIO NOVA MOVIMENTAÇÃO
-@router.get("/movimentacoes/nova")
-def formulario_movimentacao(
-    request: Request,
-    db: Session = Depends(get_db)
+# ==========================================
+# REGISTRAR NOVA MOVIMENTAÇÃO (COM VALIDAÇÃO)
+# ==========================================
+@router.post("", response_model=MovimentacaoResponse, status_code=status.HTTP_201_CREATED)
+def criar_movimentacao(
+    movimentacao_in: MovimentacaoCreate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
 ):
-
-    produtos = (
-        db.query(Produto)
-        .all()
-    )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="movimentacoes/nova.html",
-        context={
-            "produtos": produtos
-        }
-    )
-
-
-# SALVAR MOVIMENTAÇÃO
-@router.post("/movimentacoes/nova")
-def salvar_movimentacao(
-    tipo: str = Form(...),
-    quantidade: int = Form(...),
-    id_produto: int = Form(...),
-    db: Session = Depends(get_db)
-):
-
-    produto = (
-        db.query(Produto)
-        .filter(
-            Produto.id_produto == id_produto
-        )
-        .first()
-    )
-
-    if produto is None:
+    """
+    Registra uma nova movimentação do tipo ENTRADA ou SAIDA.
+    Valida a quantidade de estoque disponível para saídas.
+    Salva o ID do usuário logado que realizou a ação.
+    """
+    produto = db.query(Produto).filter(Produto.id_produto == movimentacao_in.id_produto).first()
+    if not produto:
         raise HTTPException(
-            status_code=404,
-            detail="Produto não encontrado"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Produto não encontrado."
         )
 
-    tipo = tipo.upper()
-
+    tipo = movimentacao_in.tipo.upper()
     if tipo not in ["ENTRADA", "SAIDA"]:
         raise HTTPException(
-            status_code=400,
-            detail="Tipo inválido"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Tipo de movimentação inválido. Deve ser 'ENTRADA' ou 'SAIDA'."
         )
 
-    # Entrada de estoque
-    if tipo == "ENTRADA":
-        produto.quantidade_estoque += quantidade
-
-    # Saída de estoque
+    # Validação de estoque para saídas
     if tipo == "SAIDA":
-
-        if quantidade > produto.quantidade_estoque:
-
-            return templates.TemplateResponse(
-                request=Request,
-                name="erro.html",
-                context={
-                    "mensagem": "Estoque insuficiente"
-                }
+        if movimentacao_in.quantidade > produto.quantidade_estoque:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Saída não permitida: estoque insuficiente. Disponível: {produto.quantidade_estoque}. Solicitado: {movimentacao_in.quantidade}."
             )
+        produto.quantidade_estoque -= movimentacao_in.quantidade
+    elif tipo == "ENTRADA":
+        produto.quantidade_estoque += movimentacao_in.quantidade
 
-        produto.quantidade_estoque -= quantidade
-
+    # Gravar registro da movimentação
     movimentacao = Movimentacao(
         tipo=tipo,
-        quantidade=quantidade,
-        id_produto=id_produto
+        quantidade=movimentacao_in.quantidade,
+        id_produto=movimentacao_in.id_produto,
+        id_usuario=current_user.id
     )
 
     db.add(movimentacao)
     db.commit()
+    db.refresh(movimentacao)
 
-    return RedirectResponse(
-        url="/movimentacoes",
-        status_code=303
-    )
-
-
-
-# DETALHAR MOVIMENTAÇÃO
-@router.get("/movimentacoes/{id_movimentacao}")
-def detalhar_movimentacao(
-    request: Request,
-    id_movimentacao: int,
-    db: Session = Depends(get_db)
-):
-
-    movimentacao = (
-        db.query(Movimentacao)
-        .filter(
-            Movimentacao.id_movimentacao == id_movimentacao
-        )
-        .first()
-    )
-
-    if movimentacao is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Movimentação não encontrada"
-        )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="movimentacoes/detalhar.html",
-        context={
-            "movimentacao": movimentacao
-        }
-    )
-
-
-# EXCLUIR MOVIMENTAÇÃO
-@router.get("/movimentacoes/excluir/{id_movimentacao}")
-def excluir_movimentacao(
-    id_movimentacao: int,
-    db: Session = Depends(get_db)
-):
-
-    movimentacao = (
-        db.query(Movimentacao)
-        .filter(
-            Movimentacao.id_movimentacao == id_movimentacao
-        )
-        .first()
-    )
-
-    if movimentacao is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Movimentação não encontrada"
-        )
-
-    db.delete(movimentacao)
-    db.commit()
-
-    return RedirectResponse(
-        url="/movimentacoes",
-        status_code=303
-    )
-
+    return movimentacao

@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Boolean, DateTime
+from sqlalchemy import Boolean, Column, DateTime, Integer, String
 from sqlalchemy.sql import func
 
 from app.database import Base
@@ -11,10 +11,6 @@ class Usuario(Base):
     nome = Column(String(100), nullable=False)
     email = Column(String(150), unique=True, nullable=False, index=True)
     senha_hash = Column(String(255), nullable=False)
-    role = Column(String(20), nullable=False, server_default="operador")
+    role = Column(String(20), nullable=False, server_default="funcionario")
     ativo = Column(Boolean, nullable=False, server_default="true")
-    criado_em = Column(
-        DateTime,
-        nullable=False,
-        server_default=func.current_timestamp()
-    )
+    criado_em = Column(DateTime, nullable=False, server_default=func.current_timestamp())
