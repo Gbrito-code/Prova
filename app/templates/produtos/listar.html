@@ -101,12 +101,12 @@
                         Editar
                     </a>
 
-                    <a
-                        href="/produtos/excluir/{{ produto.id_produto }}"
-                        class="btn btn-danger btn-sm"
-                    >
-                        Excluir
+                    {% if role == "admin" %}
+                    <a href="/produtos/excluir/{{ produto.id_produto }}"
+                    class="btn btn-danger btn-sm">
+                    Excluir
                     </a>
+                    {% endif %}
 
                 </td>
 

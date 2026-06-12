@@ -1,5 +1,5 @@
-from datetime import date
-
+from datetime import datetime
+from app.models.movimentacao import Movimentacao
 from fastapi import APIRouter, Depends, Request, Form, HTTPException
 from fastapi.responses import RedirectResponse
 from fastapi.templating import Jinja2Templates
@@ -21,8 +21,8 @@ templates = Jinja2Templates(directory="app/templates")
 def listar_produtos(
     request: Request,
     nome: str | None = None,
-    data_inicio: date | None = None,
-    data_fim: date | None = None,
+    data_inicio: str | None = None,
+    data_fim: str | None = None,
     pagina: int = 1,
     limite: int = 10,
     db: Session = Depends(get_db)
@@ -56,7 +56,8 @@ def listar_produtos(
         request=request,
         name="produtos/listar.html",
         context={
-            "produtos": produtos
+            "produtos": produtos,
+            "role": "admin"
         }
     )
 
@@ -211,8 +212,15 @@ def atualizar_produto(
 @router.get("/produtos/excluir/{id_produto}")
 def excluir_produto(
     id_produto: int,
+    role: str = "operador", 
     db: Session = Depends(get_db)
 ):
+    
+    if role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail="Apenas administradores podem excluir"
+        )
 
     produto = (
         db.query(Produto)
@@ -227,7 +235,10 @@ def excluir_produto(
             status_code=404,
             detail="Produto não encontrado"
         )
-
+    
+    db.query(Movimentacao).filter(
+        Movimentacao.id_produto == id_produto
+    ).delete
     db.delete(produto)
     db.commit()
 

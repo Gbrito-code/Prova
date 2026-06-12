@@ -1,6 +1,6 @@
 from sqlalchemy import Column, Integer, String, Boolean, DateTime
 from sqlalchemy.sql import func
-
+from sqlalchemy.orm import relationship
 from app.database import Base
 
 
@@ -18,3 +18,5 @@ class Usuario(Base):
         nullable=False,
         server_default=func.current_timestamp()
     )
+
+    movimentacoes = relationship("Movimentacao")

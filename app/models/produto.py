@@ -17,5 +17,7 @@ class Produto(Base):
 
     movimentacoes = relationship(
         "Movimentacao",
-        back_populates="produto"
+        back_populates="produto",
+        cascade="all, delete-orphan",
+        passive_deletes=True
     )

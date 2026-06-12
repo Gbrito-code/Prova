@@ -1,7 +1,7 @@
-from sqlalchemy import Column, Integer, String, ForeignKey
+from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
 from sqlalchemy.orm import relationship
 from app.database import Base
-
+from sqlalchemy.sql import func
 
 class Movimentacao(Base):
     __tablename__ = "movimentacao"
@@ -18,5 +18,19 @@ class Movimentacao(Base):
 
     produto = relationship(
         "Produto",
+        back_populates="movimentacoes"
+    )
+    data_hora = Column(
+        DateTime,
+        server_default=func.current_timestamp()
+    )
+    
+    id_usuario = Column(
+    Integer,
+    ForeignKey("usuarios.id")
+    )
+
+    usuario = relationship(
+        "Usuario",
         back_populates="movimentacoes"
     )

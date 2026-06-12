@@ -24,6 +24,8 @@
                 <th>Tipo</th>
                 <th>Quantidade</th>
                 <th>Produto</th>
+                <th>Data/Hora</th>
+                <th>Usuário</th>
                 <th>Ações</th>
             </tr>
         </thead>
@@ -37,6 +39,8 @@
                 <td>{{ movimentacao.tipo }}</td>
                 <td>{{ movimentacao.quantidade }}</td>
                 <td>{{ movimentacao.produto.nome }}</td>
+                <td>{{ movimentacao.data_hora }}</td>
+                <td>{{ movimentacao.usuario.nome }}</td>
 
                 <td>
                     <a

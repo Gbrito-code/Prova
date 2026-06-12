@@ -59,6 +59,7 @@ def formulario_movimentacao(
 # SALVAR MOVIMENTAÇÃO
 @router.post("/movimentacoes/nova")
 def salvar_movimentacao(
+    request: Request,
     tipo: str = Form(...),
     quantidade: int = Form(...),
     id_produto: int = Form(...),
@@ -97,10 +98,14 @@ def salvar_movimentacao(
         if quantidade > produto.quantidade_estoque:
 
             return templates.TemplateResponse(
-                request=Request,
-                name="erro.html",
+                request=request,
+                name="error.html",
                 context={
-                    "mensagem": "Estoque insuficiente"
+                    "mensagem": (
+                        f"Saída não permitida: estoque insuficiente. "
+                        f"Disponível: {produto.quantidade_estoque}. "
+                        f"Solicitado: {quantidade}"
+                    )
                 }
             )
 
@@ -109,7 +114,8 @@ def salvar_movimentacao(
     movimentacao = Movimentacao(
         tipo=tipo,
         quantidade=quantidade,
-        id_produto=id_produto
+        id_produto=id_produto,
+        id_usuario=1
     )
 
     db.add(movimentacao)
@@ -157,13 +163,23 @@ def detalhar_movimentacao(
 @router.get("/movimentacoes/excluir/{id_movimentacao}")
 def excluir_movimentacao(
     id_movimentacao: int,
+    role: str = "operador",
     db: Session = Depends(get_db)
 ):
+
+    if role != "admin":
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Apenas administradores podem excluir"
+            )
+        )
 
     movimentacao = (
         db.query(Movimentacao)
         .filter(
-            Movimentacao.id_movimentacao == id_movimentacao
+            Movimentacao.id_movimentacao
+            == id_movimentacao
         )
         .first()
     )
@@ -171,7 +187,9 @@ def excluir_movimentacao(
     if movimentacao is None:
         raise HTTPException(
             status_code=404,
-            detail="Movimentação não encontrada"
+            detail=(
+                "Movimentação não encontrada"
+            )
         )
 
     db.delete(movimentacao)
