@@ -100,7 +100,7 @@ def salvar_movimentacao(
                 request=Request,
                 name="erro.html",
                 context={
-                    "mensagem": "Estoque insuficiente"
+                    "mensagem": "Saída não permitida: estoque insuficiente. Disponivel: "
                 }
             )
 
@@ -181,4 +181,3 @@ def excluir_movimentacao(
         url="/movimentacoes",
         status_code=303
     )
-
