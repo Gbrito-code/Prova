@@ -181,3 +181,4 @@ def excluir_movimentacao(
         url="/movimentacoes",
         status_code=303
     )
+
