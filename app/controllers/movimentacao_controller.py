@@ -1,184 +1,53 @@
-from fastapi import APIRouter, Depends, Request, Form, HTTPException
-from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
-from app.models.movimentacao import Movimentacao
-from app.models.produto import Produto
+from app.models.usuario import Usuario
+from app.schemas import LoginRequest, LoginResponse
+from app.auth import verify_password, create_access_token
 
 router = APIRouter()
 
-templates = Jinja2Templates(directory="app/templates")
 
-
-
-# LISTAR MOVIMENTAÇÕES
-@router.get("/movimentacoes")
-def listar_movimentacoes(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-
-    movimentacoes = (
-        db.query(Movimentacao)
-        .all()
-    )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="movimentacoes/listar.html",
-        context={
-            "movimentacoes": movimentacoes
-        }
-    )
-
-
-
-# FORMULÁRIO NOVA MOVIMENTAÇÃO
-@router.get("/movimentacoes/nova")
-def formulario_movimentacao(
-    request: Request,
-    db: Session = Depends(get_db)
-):
-
-    produtos = (
-        db.query(Produto)
-        .all()
-    )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="movimentacoes/nova.html",
-        context={
-            "produtos": produtos
-        }
-    )
-
-
-# SALVAR MOVIMENTAÇÃO
-@router.post("/movimentacoes/nova")
-def salvar_movimentacao(
-    tipo: str = Form(...),
-    quantidade: int = Form(...),
-    id_produto: int = Form(...),
-    db: Session = Depends(get_db)
-):
-
-    produto = (
-        db.query(Produto)
-        .filter(
-            Produto.id_produto == id_produto
-        )
-        .first()
-    )
-
-    if produto is None:
+@router.post("/login", response_model=LoginResponse)
+def login(login_data: LoginRequest, db: Session = Depends(get_db)):
+    """
+    Restaura login validando o email e a senha_hash.
+    Retorna o token JWT e informações básicas do usuário.
+    """
+    usuario = db.query(Usuario).filter(Usuario.email == login_data.email).first()
+    
+    if not usuario:
         raise HTTPException(
-            status_code=404,
-            detail="Produto não encontrado"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="E-mail ou senha incorretos."
         )
-
-    tipo = tipo.upper()
-
-    if tipo not in ["ENTRADA", "SAIDA"]:
+        
+    if not usuario.ativo:
         raise HTTPException(
-            status_code=400,
-            detail="Tipo inválido"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Usuário inativo. Entre em contato com o administrador."
         )
-
-    # Entrada de estoque
-    if tipo == "ENTRADA":
-        produto.quantidade_estoque += quantidade
-
-    # Saída de estoque
-    if tipo == "SAIDA":
-
-        if quantidade > produto.quantidade_estoque:
-
-            return templates.TemplateResponse(
-                request=Request,
-                name="erro.html",
-                context={
-                    "mensagem": "Estoque insuficiente"
-                }
-            )
-
-        produto.quantidade_estoque -= quantidade
-
-    movimentacao = Movimentacao(
-        tipo=tipo,
-        quantidade=quantidade,
-        id_produto=id_produto
-    )
-
-    db.add(movimentacao)
-    db.commit()
-
-    return RedirectResponse(
-        url="/movimentacoes",
-        status_code=303
-    )
-
-
-
-# DETALHAR MOVIMENTAÇÃO
-@router.get("/movimentacoes/{id_movimentacao}")
-def detalhar_movimentacao(
-    request: Request,
-    id_movimentacao: int,
-    db: Session = Depends(get_db)
-):
-
-    movimentacao = (
-        db.query(Movimentacao)
-        .filter(
-            Movimentacao.id_movimentacao == id_movimentacao
-        )
-        .first()
-    )
-
-    if movimentacao is None:
+        
+    if not verify_password(login_data.senha, usuario.senha_hash):
         raise HTTPException(
-            status_code=404,
-            detail="Movimentação não encontrada"
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="E-mail ou senha incorretos."
         )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="movimentacoes/detalhar.html",
-        context={
-            "movimentacao": movimentacao
-        }
-    )
-
-
-# EXCLUIR MOVIMENTAÇÃO
-@router.get("/movimentacoes/excluir/{id_movimentacao}")
-def excluir_movimentacao(
-    id_movimentacao: int,
-    db: Session = Depends(get_db)
-):
-
-    movimentacao = (
-        db.query(Movimentacao)
-        .filter(
-            Movimentacao.id_movimentacao == id_movimentacao
-        )
-        .first()
-    )
-
-    if movimentacao is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Movimentação não encontrada"
-        )
-
-    db.delete(movimentacao)
-    db.commit()
-
-    return RedirectResponse(
-        url="/movimentacoes",
-        status_code=303
-    )
-
+        
+    # Payload do Token JWT
+    token_payload = {
+        "sub": usuario.email,
+        "id": usuario.id,
+        "nome": usuario.nome,
+        "role": usuario.role
+    }
+    
+    access_token = create_access_token(data=token_payload)
+    
+    return {
+        "access_token": access_token,
+        "token_type": "bearer",
+        "role": usuario.role,
+        "nome": usuario.nome
+    }

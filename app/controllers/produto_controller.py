@@ -1,32 +1,37 @@
 from datetime import date
-
-from fastapi import APIRouter, Depends, Request, Form, HTTPException
-from fastapi.responses import RedirectResponse
-from fastapi.templating import Jinja2Templates
+from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models.produto import Produto
+from app.schemas import ProdutoCreate, ProdutoUpdate, ProdutoResponse, ProdutoListResponse
+from app.auth import get_current_user, RoleChecker
+from app.models.usuario import Usuario
+from app.models.movimentacao import Movimentacao
 
-
-router = APIRouter()
-
-templates = Jinja2Templates(directory="app/templates")
+router = APIRouter(prefix="/produtos", tags=["produtos"])
 
 
 # ==========================================
-# LISTAR PRODUTOS
+# LISTAR PRODUTOS (PAGINADO E FILTRADO)
 # ==========================================
-@router.get("/produtos")
+@router.get("", response_model=ProdutoListResponse)
 def listar_produtos(
-    request: Request,
     nome: str | None = None,
-    data_inicio: date | None = None,
-    data_fim: date | None = None,
+    data_cadastro: date | None = None,
     pagina: int = 1,
     limite: int = 10,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
 ):
+    """
+    Lista produtos com paginação e filtros por nome (ILIKE) e data_cadastro.
+    Apenas usuários autenticados (qualquer role) podem acessar.
+    """
+    if pagina < 1:
+        pagina = 1
+    if limite < 1:
+        limite = 10
 
     consulta = db.query(Produto)
 
@@ -35,203 +40,127 @@ def listar_produtos(
             Produto.nome.ilike(f"%{nome}%")
         )
 
-    if data_inicio:
+    if data_cadastro:
         consulta = consulta.filter(
-            Produto.data_cadastro >= data_inicio
+            Produto.data_cadastro == data_cadastro
         )
 
-    if data_fim:
-        consulta = consulta.filter(
-            Produto.data_cadastro <= data_fim
-        )
+    total = consulta.count()
 
     produtos = (
         consulta
+        .order_by(Produto.id_produto.asc())
         .offset((pagina - 1) * limite)
         .limit(limite)
         .all()
     )
 
-    return templates.TemplateResponse(
-        request=request,
-        name="produtos/listar.html",
-        context={
-            "produtos": produtos
-        }
-    )
+    return {
+        "items": produtos,
+        "total": total,
+        "pagina": pagina,
+        "limite": limite
+    }
 
 
 # ==========================================
-# FORMULÁRIO NOVO PRODUTO
+# OBTER PRODUTO POR ID
 # ==========================================
-@router.get("/produtos/novo")
-def novo_produto(
-    request: Request
+@router.get("/{id_produto}", response_model=ProdutoResponse)
+def obter_produto(
+    id_produto: int,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(get_current_user)
 ):
-
-    return templates.TemplateResponse(
-        request=request,
-        name="produtos/novo.html"
-    )
+    """
+    Retorna os detalhes de um produto específico.
+    Apenas usuários autenticados podem acessar.
+    """
+    produto = db.query(Produto).filter(Produto.id_produto == id_produto).first()
+    if not produto:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Produto não encontrado."
+        )
+    return produto
 
 
 # ==========================================
-# SALVAR PRODUTO
+# INSERIR NOVO PRODUTO
 # ==========================================
-@router.post("/produtos/novo")
-def salvar_produto(
-    nome: str = Form(...),
-    quantidade_estoque: int = Form(...),
-    valor_unitario: float = Form(...),
-    db: Session = Depends(get_db)
+@router.post("", response_model=ProdutoResponse, status_code=status.HTTP_201_CREATED)
+def criar_produto(
+    produto_in: ProdutoCreate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(RoleChecker(["admin", "funcionario"]))
 ):
-
+    """
+    Cria um novo produto.
+    Permitido para: admin, funcionario.
+    """
     produto = Produto(
-        nome=nome,
-        quantidade_estoque=quantidade_estoque,
-        valor_unitario=valor_unitario
+        nome=produto_in.nome,
+        quantidade_estoque=produto_in.quantidade_estoque,
+        valor_unitario=produto_in.valor_unitario
     )
-
     db.add(produto)
     db.commit()
-
-    return RedirectResponse(
-        url="/produtos",
-        status_code=303
-    )
-
-
-# ==========================================
-# DETALHAR PRODUTO
-# ==========================================
-@router.get("/produtos/{id_produto}")
-def detalhar_produto(
-    request: Request,
-    id_produto: int,
-    db: Session = Depends(get_db)
-):
-
-    produto = (
-        db.query(Produto)
-        .filter(
-            Produto.id_produto == id_produto
-        )
-        .first()
-    )
-
-    if produto is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Produto não encontrado"
-        )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="produtos/detalhar.html",
-        context={
-            "produto": produto
-        }
-    )
-
-
-# ==========================================
-# FORMULÁRIO EDITAR PRODUTO
-# ==========================================
-@router.get("/produtos/editar/{id_produto}")
-def editar_produto(
-    request: Request,
-    id_produto: int,
-    db: Session = Depends(get_db)
-):
-
-    produto = (
-        db.query(Produto)
-        .filter(
-            Produto.id_produto == id_produto
-        )
-        .first()
-    )
-
-    if produto is None:
-        raise HTTPException(
-            status_code=404,
-            detail="Produto não encontrado"
-        )
-
-    return templates.TemplateResponse(
-        request=request,
-        name="produtos/editar.html",
-        context={
-            "produto": produto
-        }
-    )
+    db.refresh(produto)
+    return produto
 
 
 # ==========================================
 # ATUALIZAR PRODUTO
 # ==========================================
-@router.post("/produtos/editar/{id_produto}")
+@router.put("/{id_produto}", response_model=ProdutoResponse)
 def atualizar_produto(
     id_produto: int,
-    nome: str = Form(...),
-    quantidade_estoque: int = Form(...),
-    valor_unitario: float = Form(...),
-    db: Session = Depends(get_db)
+    produto_in: ProdutoUpdate,
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(RoleChecker(["admin", "funcionario"]))
 ):
-
-    produto = (
-        db.query(Produto)
-        .filter(
-            Produto.id_produto == id_produto
-        )
-        .first()
-    )
-
-    if produto is None:
+    """
+    Atualiza dados de um produto existente.
+    Permitido para: admin, funcionario.
+    """
+    produto = db.query(Produto).filter(Produto.id_produto == id_produto).first()
+    if not produto:
         raise HTTPException(
-            status_code=404,
-            detail="Produto não encontrado"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Produto não encontrado."
         )
-
-    produto.nome = nome
-    produto.quantidade_estoque = quantidade_estoque
-    produto.valor_unitario = valor_unitario
-
+    
+    produto.nome = produto_in.nome
+    produto.quantidade_estoque = produto_in.quantidade_estoque
+    produto.valor_unitario = produto_in.valor_unitario
+    
     db.commit()
-
-    return RedirectResponse(
-        url="/produtos",
-        status_code=303
-    )
+    db.refresh(produto)
+    return produto
 
 
 # ==========================================
-# EXCLUIR PRODUTO
+# DELETAR PRODUTO (RESTRITO AO ADMIN)
 # ==========================================
-@router.get("/produtos/excluir/{id_produto}")
-def excluir_produto(
+@router.delete("/{id_produto}", status_code=status.HTTP_204_NO_CONTENT)
+def deletar_produto(
     id_produto: int,
-    db: Session = Depends(get_db)
+    db: Session = Depends(get_db),
+    current_user: Usuario = Depends(RoleChecker(["admin"]))
 ):
-
-    produto = (
-        db.query(Produto)
-        .filter(
-            Produto.id_produto == id_produto
-        )
-        .first()
-    )
-
-    if produto is None:
+    """
+    Exclui um produto do banco de dados.
+    Permitido apenas para: admin.
+    Retorna 403 Forbidden para funcionario (tratado pelo RoleChecker).
+    """
+    produto = db.query(Produto).filter(Produto.id_produto == id_produto).first()
+    if not produto:
         raise HTTPException(
-            status_code=404,
-            detail="Produto não encontrado"
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Produto não encontrado."
         )
-
+    
+    db.query(Movimentacao).filter(Movimentacao.id_produto == id_produto).delete()
     db.delete(produto)
     db.commit()
-
-    return RedirectResponse(
-        url="/produtos",
-        status_code=303
-    )
+    return None
